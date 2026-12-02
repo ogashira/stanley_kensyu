@@ -119,7 +119,14 @@ class StanUri(IUriData):
         return sum_amount
             
 
-    def check_uris_data(self)-> None:
-        
-        pass
+    def get_uri_infos(self)-> Dict[str, Any]:
+        uri_infos_dic: Dict[str, Any] = {}
+        uri_infos_dic['mukesaki'] = self._mukesaki
+        uri_infos_dic['order_no'] = self._order_no
+        uri_infos_dic['hinban'] = self._hinban
+        uri_infos_dic['amount'] = self._amount
+        uri_infos_dic['deli_day'] = self._deli_day
+        uri_infos_dic['tanka'] = self._tanka
+        uri_infos_dic['qty'] = self._qty
 
+        return uri_infos_dic

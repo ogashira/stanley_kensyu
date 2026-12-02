@@ -1,8 +1,9 @@
 from typing import TYPE_CHECKING, Dict, List
-from i_uri_data import IUriData
 from excel import Excel
+from i_kensyu import IKensyu
+from i_uri_data import IUriData
 
-class StanKensyu:
+class StanKensyu(IKensyu):
     def __init__(self, 
                  uri_instances: Dict[str, List[IUriData]],
                  excel: Excel) -> None:
@@ -98,6 +99,12 @@ class StanKensyu:
                     )
 
 
+    def get_uri_amounts_dic(self)-> Dict[str, Dict[str,int]]:
+        return self._uri_amounts_dic
+
+
+    def get_uri_instances(self)-> Dict[str, List[IUriData]]:
+        return self._uri_instances
 
     def excel_save(self)-> None:
         self._excel.save_file()

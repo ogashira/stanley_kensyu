@@ -129,7 +129,15 @@ class ToyoUri(IUriData):
         return sum_amount
 
 
-    def check_uris_data(self)-> None:
-        
-        pass
+    def get_uri_infos(self)-> Dict[str, Any]:
+        uri_infos: Dict[str, Any] = {}
+        uri_infos['mukesaki'] = self._mukesaki
+        uri_infos['order_no'] = self._order_no
+        uri_infos['hinban'] = self._hinban
+        uri_infos['amount'] = self._amount
+        uri_infos['deli_day'] = self._deli_day
+        uri_infos['tanka'] = self._tanka
+        uri_infos['qty'] = self._qty
+
+        return uri_infos
 

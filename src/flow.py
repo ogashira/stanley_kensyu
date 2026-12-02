@@ -4,9 +4,9 @@ from typing import List, Dict, TYPE_CHECKING, Optional, Any
 from date_manage import DateManage
 from data_processing import DataProcessing
 from instance_factory import InstanceFactory
-from toyo_kensyu import ToyoKensyu
-from stan_kensyu import StanKensyu
-from get_paths import get_yaml_path, get_format_excel_fullpath
+from i_kensyu import IKensyu
+from get_paths import get_yaml_path
+from check_uri_data import CheckUriData
 
 
 # 実行時にはインポートせず、型チェックの為だけに書く
@@ -53,7 +53,7 @@ class Flow:
                                                toyo_data_col, toyo_data)
     
         # ToyoKensyuのインスタンス生成
-        toyo_kensyu: ToyoKensyu = InstanceFactory.get_ToyoKensyu(
+        toyo_kensyu: IKensyu = InstanceFactory.get_ToyoKensyu(
                 mukesakis_data_toyo, toyo_data_col, dates_dic
         )
         # toyo_kensyuのデータをExcelに書き込む
@@ -94,13 +94,26 @@ class Flow:
         mukesakis_data_stan = data_processing.create_mukesakis_data(
                                                edited_col, edited_stan_data)
         # StanKensyuのインスタンス生成
-        stan_kensyu: StanKensyu = InstanceFactory.get_StanKensyu(
+        stan_kensyu: IKensyu = InstanceFactory.get_StanKensyu(
                 mukesakis_data_stan, edited_col, dates_dic
         )
         # stan_kensyuのデータをExcelに書き込む
         stan_kensyu.write_amount_to_ws()
         stan_kensyu.excel_save()
 
+        '''
+        CheckUriDataのインスタンスを生成する>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+        '''
+        try:
+            check_uri_data: CheckUriData = InstanceFactory.get_CheckUriData()
+        except ValueError as e:
+            print(f"CheckUriDataのインスタンス生成に失敗しました。中止します:{e}")
+            sys.exit(1)
+
+        check_uri_data.check_uri_amounts()
+        check_uri_data.check_uris_data()
+
+
         
 
 
@@ -111,6 +124,7 @@ class Flow:
 
 
         
+        check_uri_data.excel_save()
         InstanceFactory.delete_cnxn()
         print('プログラム終了です。cnxnをcloseしました')
 
