@@ -53,6 +53,8 @@ class FetchUriData(IFetchDataForList):
         # fetchall() はタプルのリストを返すため、リスト内包表記で各行をリスト化します
         try:
             data_list = [list(row) for row in cursor.fetchall()]
+            # ' '（空白）を ''（空文字）に変換する
+            result = [['' if item == ' ' else item for item in row] for row in data_list]
         except Exception as e:
             print(f'データベースfetch中に予期せぬエラーです fetch_uri_data')
             raise Exception from e
@@ -60,7 +62,7 @@ class FetchUriData(IFetchDataForList):
             cursor.close()
             # cnxnは呼び出しもとでクローズ
 
-        return columns, data_list
+        return columns, result
 
 
 class FetchStanKensyuData:

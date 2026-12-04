@@ -20,7 +20,9 @@ class CheckUriData:
         '''
         toyo_uri_amounts_dic = self._toyo_kensyu.get_uri_amounts_dic()
         stan_uri_amounts_dic = self._stan_kensyu.get_uri_amounts_dic()
-
+        # toyo_uri_amounts_dic = {'hadano': {'last26Deli_to_this25Deli': 0, 
+        #'this1Deli_to_this25Deli': 0, 'this26Deli_to_thisEndDeli': 0, 
+        #'last26Deli_to_lastEndDeli': 0...}}
 
         hadano_last26Deli_to_this25Deli     = False
         hamamatsu_last26Deli_to_this25Deli     = False
@@ -152,6 +154,11 @@ class CheckUriData:
 
 
     def check_uris_data(self) -> None:
+        '''
+        東洋とスタンレーのuri_instancesを比較して、差異があればExcelに書き込む
+        東洋のインスタンスのorder_noが空の可能性があるので、まずorder_noで比較
+        し、東洋で一致しなかった空のものだけを再度チェックする
+        '''
         toyo_uri_instances = self._toyo_kensyu.get_uri_instances()
         stan_uri_instances = self._stan_kensyu.get_uri_instances()
         # 'hadano': [IUriData, IUriData, ...], 'hamamatsu': [IUriData, IUriData, ...], ...}
@@ -161,25 +168,32 @@ class CheckUriData:
                                                            for ins in instances]
         # [IUriData, IUriData, ...]
 
-        stan_unmatched_ins: List[IUriData] = []
-        stan_unmatched_ins2: List[IUriData] = []
+        # order_noで一致しないスタンレーのインスタンスを格納するリスト
+        stan_missed_in_first_check: List[IUriData] = [] 
+        # stan_missed_in_first_checkをさらにmukesaki, hinban, deli_day
+        # で一致しないスタンレーのインスタンスを格納するリスト
+        stan_missed_in_2d_check: List[IUriData] = [] 
         toyo_matched_ins: List[IUriData] = []
         ng_ins_pairs: List[Tuple[IUriData,IUriData]] = []
-        toyo_unmatched_ins: List[IUriData] = []
+        toyo_missed_in_first_check: List[IUriData] = []
+        # 最終的に東洋のインスタンスで一致しないものを格納するリスト
+        toyo_missed_end_check: List[IUriData] = []  
         for stan_ins in stan_instance_list:
             matched_flg: bool = False
             s_order_no = stan_ins.get_uri_infos()['order_no']
+            s_hinban = stan_ins.get_uri_infos()['hinban']
             s_tanka = stan_ins.get_uri_infos()['tanka']
             s_qty = stan_ins.get_uri_infos()['qty']
+            if not (s_order_no and s_hinban): # order_noまたはhinbanが空だったら何もしない
+                continue
             for toyo_ins in toyo_instance_list:
                 t_order_no = toyo_ins.get_uri_infos()['order_no']
+                t_hinban = toyo_ins.get_uri_infos()['hinban']
                 t_tanka = toyo_ins.get_uri_infos()['tanka']
                 t_qty = toyo_ins.get_uri_infos()['qty']
 
-                if not s_order_no:
-                    break
-                if not t_order_no:
-                    break
+                if not (t_order_no and t_hinban): # order_noまたはhinbanが空だったら何もしない
+                    continue
 
                 if  s_order_no == t_order_no: 
                     toyo_matched_ins.append(toyo_ins)
@@ -192,10 +206,23 @@ class CheckUriData:
                         break
 
             if not matched_flg:
-                stan_unmatched_ins.append(stan_ins)
-            # stan_unmatched_insに残ったインスタンスは、東洋のインスタンスと一致しないもの
+                stan_missed_in_first_check.append(stan_ins)
+            # stan_missed_in_first_checkに残ったインスタンスは、東洋のインスタンスと一致しないもの
+
+        # マッチしなかったinsのうち、order_noが空のものだけを
+        #toyo_missed_in_first_checkに入れて、次のチェックで使う
+        for ins in toyo_instance_list:
+            if ins not in toyo_matched_ins:
+                if (ins.get_uri_infos()['order_no']): # order_noが空でない場合は、toyo_missed_end_checkに入れる
+                    toyo_missed_end_check.append(ins)
+                else:
+                    toyo_missed_in_first_check.append(ins)
+
+
+        toyo_matched_ins.clear() # toyo_matched_insを空にする
+
             
-        for stan_ins in stan_unmatched_ins:
+        for stan_ins in stan_missed_in_first_check:
             matched_flg: bool = False
             s_mukesaki = stan_ins.get_uri_infos()['mukesaki']
             s_order_no = stan_ins.get_uri_infos()['order_no']
@@ -203,7 +230,9 @@ class CheckUriData:
             s_deli_day = stan_ins.get_uri_infos()['deli_day']
             s_tanka = stan_ins.get_uri_infos()['tanka']
             s_qty = stan_ins.get_uri_infos()['qty']
-            for toyo_ins in toyo_instance_list:
+            if not s_hinban: 
+                continue
+            for toyo_ins in toyo_missed_in_first_check:
                 t_mukesaki = toyo_ins.get_uri_infos()['mukesaki']
                 if t_mukesaki == 'kumamoto':
                     t_mukesaki = 'hamamatsu'
@@ -213,10 +242,8 @@ class CheckUriData:
                 t_tanka = toyo_ins.get_uri_infos()['tanka']
                 t_qty = toyo_ins.get_uri_infos()['qty']
 
-                if not s_hinban: 
-                    break
                 if not t_hinban:
-                    break
+                    continue
 
                 if (s_mukesaki == t_mukesaki and 
                     s_hinban == t_hinban and 
@@ -230,27 +257,28 @@ class CheckUriData:
                         matched_flg = True
                         break
             if not matched_flg:
-                stan_unmatched_ins2.append(stan_ins)
+                stan_missed_in_2d_check.append(stan_ins)
 
-        # toyo_matched_insとtoyo_instance_listの差分をtoyo_unmatched_insに入れる
+        # toyo_matched_insとtoyo_missed_in_first_checkの差分を
+        # toyo_missed_end_checkに入れる
         # 同時に品番が空のインスタンスは除外する
-        for toyo_ins in toyo_instance_list:
+        for toyo_ins in toyo_missed_in_first_check:
             if not toyo_ins.get_uri_infos()['hinban']:
                 continue
             if toyo_ins not in toyo_matched_ins:
-                toyo_unmatched_ins.append(toyo_ins)
+                toyo_missed_end_check.append(toyo_ins)
 
         # 品番が空のスタンレーのインスタンスは除外する
-        stan_unmatched_ins3 = []
-        for ins in stan_unmatched_ins2:
+        stan_missed_end_check = []
+        for ins in stan_missed_in_2d_check:
             if not ins.get_uri_infos()['hinban']:
                 continue
-            stan_unmatched_ins3.append(ins)
+            stan_missed_end_check.append(ins)
 
-        # ng_ins_pairs, stan_unmatched_ins2, toyo_unmatched_insをExcelに書き込む
+        # ng_ins_pairs, stan_missed_in_2d_check, toyo_missed_in_first_checkをExcelに書き込む
         self._excel.write_ng_ins_pairs_to_ws(ng_ins_pairs)
-        self._excel.write_stan_unmatched_ins_to_ws(stan_unmatched_ins3)
-        self._excel.write_toyo_unmatched_ins_to_ws(toyo_unmatched_ins)
+        self._excel.write_stan_unmatched_ins_to_ws(stan_missed_end_check)
+        self._excel.write_toyo_unmatched_ins_to_ws(toyo_missed_end_check)
 
 
 

@@ -7,6 +7,7 @@ from instance_factory import InstanceFactory
 from i_kensyu import IKensyu
 from get_paths import get_yaml_path
 from check_uri_data import CheckUriData
+from get_idx import GetIdx
 
 
 # 実行時にはインポートせず、型チェックの為だけに書く
@@ -35,6 +36,7 @@ class Flow:
 
         '''
         toyoデータ>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+        toyo_dataの要素' '(空白）は''（空文字）に変換済みfetch_data()内
         '''
         fetch_uri_data = InstanceFactory.get_fetchUriData(
                 last_month_26, this_month_end
@@ -71,6 +73,24 @@ class Flow:
             _, stan_data_this_month = fetch_stan_kensyu_data.fetch_data(this_month)
         except FileNotFoundError as e:
             print(f"スタンレー検収データがみつかりません。中止します:{e}")
+            InstanceFactory.delete_cnxn()
+            sys.exit(1)
+
+        # stan_data_last_monthとstan_data_this_monthのdeli_dayが本当に先月と
+        # 今月になっているかをチェックする。
+        delimonth_is_lastmonth:bool = False
+        delimonth_is_thismonth:bool = False
+        delimonth_is_lastmonth = cls._check_deli_month(stan_data_last_month, 
+                                                  stan_data_col, last_month)
+        delimonth_is_thismonth = cls._check_deli_month(stan_data_this_month, 
+                                                  stan_data_col, this_month)
+        if not delimonth_is_lastmonth:
+            print(f"スタンレー検収データ{last_month}.tsvが先月ではありません。中止します")
+            InstanceFactory.delete_cnxn()
+            sys.exit(1)
+        if not delimonth_is_thismonth:
+            print(f"スタンレー検収データ{this_month}.tsvが今月ではありません。中止します")
+            InstanceFactory.delete_cnxn()
             sys.exit(1)
 
         # 先月と今月のデータを結合する
@@ -87,8 +107,14 @@ class Flow:
             sys.exit(1)
 
         # stan_data_colとstan_dataを編集する
-        edited_col, edited_stan_data = data_processing.edit_stan_data(
+        try:
+            edited_col, edited_stan_data = data_processing.edit_stan_data(
                 stan_data_col, stan_data, ics_nos, factory_codes, dates_dic)
+        except ValueError as e:
+            print(f"スタンレー検収データの編集中にエラーです。中止します:{e}")
+            InstanceFactory.delete_cnxn()
+            sys.exit(1)
+
         # mukesakis_data_stan = {"hadano":[[data_一行], [data__一行]....], 
         #                  "hamamatsu": [[data_一行], [data__一行]..]}
         mukesakis_data_stan = data_processing.create_mukesakis_data(
@@ -108,24 +134,30 @@ class Flow:
             check_uri_data: CheckUriData = InstanceFactory.get_CheckUriData()
         except ValueError as e:
             print(f"CheckUriDataのインスタンス生成に失敗しました。中止します:{e}")
+            InstanceFactory.delete_cnxn()
             sys.exit(1)
 
         check_uri_data.check_uri_amounts()
         check_uri_data.check_uris_data()
-
-
-        
-
-
-
-
-
-
-
-
         
         check_uri_data.excel_save()
-        InstanceFactory.delete_cnxn()
-        print('プログラム終了です。cnxnをcloseしました')
 
-    
+        InstanceFactory.delete_cnxn()
+        print('プログラム終了です。')
+        print(f'検収結果を{this_month}.xlsxに書き込みました。')
+
+
+    @classmethod
+    def _check_deli_month(cls, data: List[List[Any]], col: List[str],
+                            month: str) -> bool:
+            '''
+            dataのdeli_dayがmonthであるかをチェックする。
+            month = '202607'のような文字列。これを2607のようにして、
+            deli_dayの先頭4文字と比較する。
+            '''
+            month = month[2:6]  # '202607' -> '2607'
+            deli_day_idx = GetIdx.get_idx(col, "deli_day")
+            for line in data:
+                if not line[deli_day_idx].startswith(month):
+                    return False
+            return True

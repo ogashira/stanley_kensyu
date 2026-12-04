@@ -85,9 +85,9 @@ class DataProcessing:
             inner: List[Any] = []
             if line[deli_day_idx] >= last26 and line[deli_day_idx] <= thisEnd:
                 inner.append(line[order_no_idx])
-                tokui_name = factory_codes[line[nonyu_cd_idx]]
+                tokui_name = factory_codes.get(line[nonyu_cd_idx], "")
                 inner.append(tokui_name)
-                hinban = ics_nos[line[ics_no_idx]]
+                hinban = ics_nos.get(line[ics_no_idx], "")
                 inner.append(hinban)
                 inner.append(line[amount_idx])
                 inner.append(line[deli_day_idx])
@@ -95,6 +95,10 @@ class DataProcessing:
                 inner.append(line[qty_idx])
                 inner.append(line[tax_idx])
                 edited_data.append(inner)
+                if tokui_name == "":
+                    raise ValueError(f"nonyu_cd:{line[nonyu_cd_idx]}に対応するスタンレー工場が見つかりません。stanley_kensyu.yamlのstanley_factory_codeを確認してください")
+                if hinban == "":
+                    raise ValueError(f"ics_no:{line[ics_no_idx]}に対応する品番が見つかりません。stanley_kensyu.yamlのICSNoを確認してください")
 
         col = ['order_no', 'tokui_name', 'hinban', 'amount',
                 'deli_day', 'tanka', 'qty', 'tax']

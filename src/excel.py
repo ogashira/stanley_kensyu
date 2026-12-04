@@ -162,7 +162,7 @@ class Excel:
 
         input_row: int =  self.ws.max_row + 1
         cell = self.ws.cell(row=input_row, column= 1, 
-                            value='一致しないスタンレーデータ')
+                            value='スタンレーにあって東洋にないデータ')
         cell.font = Font(bold=True)
         input_row += 1
 
@@ -191,7 +191,7 @@ class Excel:
             return
         input_row: int =  self.ws.max_row + 1
         cell = self.ws.cell(row=input_row, column= 1, 
-                            value='一致しない東洋データ')
+                            value='東洋にあってスタンレーにないデータ')
         cell.font = Font(bold=True)
         input_row += 1
 
